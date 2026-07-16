@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>麻将鬼旅行地图</title>
+  <style>
+    :root {
+      --ink: #3c342d;
+      --muted: #786f66;
+      --paper: #fffaf0;
+      --cream: #fff6df;
+      --line: #eadcc6;
+      --pink: #ff8fac;
+      --peach: #ffb36b;
+      --mint: #7fd8b7;
+      --sky: #79c7f2;
+      --plum: #a889ff;
+      --red: #ef6f6c;
+      --shadow: 0 12px 28px rgba(101, 69, 39, .14);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 16% 10%, rgba(255, 143, 172, .24), transparent 26%),
+        radial-gradient(circle at 86% 4%, rgba(127, 216, 183, .28), transparent 25%),
+        linear-gradient(180deg, #fff7df 0%, #f2fbff 100%);
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea { font: inherit; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      min-height: 40px;
+      padding: 0 14px;
+      color: var(--ink);
+      background: white;
+      box-shadow: inset 0 -2px 0 rgba(60, 52, 45, .08), 0 4px 14px rgba(101, 69, 39, .10);
+      cursor: pointer;
+    }
+    button:active { transform: translateY(1px); }
+    button.primary { background: #ffdb70; font-weight: 900; }
+    button.hot { background: #ff9bb5; color: #fff; font-weight: 900; }
+    button.mint { background: #92e7c6; font-weight: 900; }
+    button.ghost { background: rgba(255,255,255,.62); box-shadow: inset 0 0 0 1px rgba(120, 111, 102, .16); }
+
+    .app-shell { min-height: 100vh; position: relative; }
+    .screen { display: none; min-height: 100vh; padding: 16px; }
+    .screen.active { display: block; }
+
+    .splash {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      padding: 26px 16px;
+    }
+    .start-card {
+      width: min(940px, 100%);
+      border: 3px solid #fff;
+      border-radius: 30px;
+      padding: 24px;
+      background: rgba(255, 250, 240, .86);
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .start-card::before {
+      content: "";
+      position: absolute;
+      inset: 12px;
+      border: 2px dashed rgba(255, 143, 172, .38);
+      border-radius: 24px;
+      pointer-events: none;
+    }
+    .title-row { position: relative; z-index: 1; display: grid; gap: 12px; }
+    .kicker {
+      display: inline-flex;
+      width: fit-content;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: #ffffff;
+      color: #9b5b2f;
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: inset 0 0 0 1px rgba(234, 220, 198, .9);
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(34px, 8vw, 72px);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+    .subtitle {
+      margin: 0;
+      max-width: 680px;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.7;
+    }
+    .tile-line {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 16px 0 22px;
+    }
+    .tile {
+      width: 42px;
+      height: 54px;
+      display: grid;
+      place-items: center;
+      border: 2px solid #d8c9b4;
+      border-radius: 9px;
+      background: #fff;
+      box-shadow: 0 5px 0 #eadcc6;
+      font-weight: 900;
+      font-size: 22px;
+    }
+    .city-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 24px;
+    }
+    .city-card {
+      border: 2px solid #fff;
+      border-radius: 22px;
+      padding: 18px;
+      background: #fff;
+      box-shadow: var(--shadow);
+      text-align: left;
+      display: grid;
+      gap: 12px;
+    }
+    .city-card.quanzhou { background: linear-gradient(145deg, #fff5df, #eafff4); }
+    .city-card.xiamen { background: linear-gradient(145deg, #eaf8ff, #fff0f6); }
+    .city-card.friend { background: linear-gradient(145deg, #fff0f6, #fff7d7); }
+    .city-card h2 { margin: 0; font-size: 24px; }
+    .city-card p { margin: 0; color: var(--muted); line-height: 1.55; font-size: 14px; }
+    .city-card .big { font-size: 48px; line-height: 1; }
+
+    .game {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 12px;
+      min-height: 100vh;
+      padding: 12px;
+    }
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      border: 2px solid #fff;
+      border-radius: 22px;
+      padding: 12px;
+      background: rgba(255, 250, 240, .86);
+      box-shadow: var(--shadow);
+    }
+    .topbar h2 { margin: 0; font-size: 22px; }
+    .topbar p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .playground {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 12px;
+      min-height: 0;
+    }
+    .map-card, .dex {
+      min-width: 0;
+      border: 2px solid #fff;
+      border-radius: 24px;
+      background: rgba(255, 250, 240, .90);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .map-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .filters { display: flex; gap: 7px; flex-wrap: wrap; }
+    .filters button { min-height: 34px; padding: 0 11px; font-size: 13px; }
+    .filters button.active { background: #3c342d; color: #fff; }
+    .hint { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+    .map {
+      position: relative;
+      height: calc(100vh - 132px);
+      min-height: 620px;
+      background: #dff6ff;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+    .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .place-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: grid;
+      grid-template-columns: 32px minmax(84px, max-content);
+      align-items: center;
+      max-width: 220px;
+      border: 2px solid #fff;
+      border-radius: 999px;
+      background: rgba(255,255,255,.93);
+      box-shadow: 0 7px 18px rgba(74, 52, 33, .18);
+      cursor: pointer;
+      z-index: 4;
+      padding: 3px 10px 3px 3px;
+      transition: transform .16s ease, box-shadow .16s ease;
+    }
+    .place-label:hover, .place-label.selected {
+      transform: translate(-50%, -54%) scale(1.04);
+      box-shadow: 0 12px 24px rgba(74, 52, 33, .25);
+      z-index: 8;
+    }
+    .bubble-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+    }
+    .type-stay .bubble-icon { background: var(--mint); }
+    .type-food .bubble-icon { background: var(--peach); }
+    .type-play .bubble-icon { background: var(--sky); }
+    .place-label strong {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: 12px;
+      line-height: 1.1;
+      max-width: 156px;
+    }
+    .place-label span {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+    .tag-strip {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 7px;
+    }
+    .feature {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: #fff4cf;
+      color: #8c5f20;
+      font-size: 11px;
+      font-weight: 900;
+    }
+    .feature.cute { background: #ffe5ef; color: #b24567; }
+    .feature.easy { background: #dcf8ea; color: #327250; }
+    .feature.photo { background: #e0f2ff; color: #356f91; }
+    .feature.night { background: #ece6ff; color: #6a56a8; }
+    .feature.must { background: #ffe0cc; color: #a74f1f; }
+
+    .detail-pop {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      width: min(560px, calc(100% - 28px));
+      border: 2px solid #fff;
+      border-radius: 22px;
+      background: rgba(255,255,255,.96);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      z-index: 12;
+      display: none;
+    }
+    .detail-pop.show { display: block; }
+    .detail-pop h3 { margin: 0 0 6px; font-size: 20px; }
+    .detail-pop p { margin: 0; color: var(--muted); line-height: 1.55; font-size: 13px; }
+    .detail-meta { display: flex; gap: 7px; flex-wrap: wrap; margin: 8px 0; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: #fff6df;
+      color: #765438;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .dex {
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      min-height: 0;
+    }
+    .dex-section {
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .dex-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .dex-title h3 { margin: 0; font-size: 16px; }
+    .form {
+      display: grid;
+      gap: 8px;
+    }
+    label {
+      display: grid;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+      min-height: 38px;
+      padding: 8px 10px;
+      outline: none;
+    }
+    textarea { resize: vertical; min-height: 58px; }
+    input:focus, select:focus, textarea:focus { border-color: var(--pink); box-shadow: 0 0 0 3px rgba(255, 143, 172, .16); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .list {
+      min-height: 0;
+      overflow: auto;
+      padding: 10px 12px 14px;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+      padding: 10px;
+      margin-bottom: 9px;
+      cursor: pointer;
+    }
+    .card.selected { border-color: var(--pink); box-shadow: 0 0 0 3px rgba(255, 143, 172, .14); }
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card h4 { margin: 0; font-size: 15px; line-height: 1.35; }
+    .card p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .type-chip {
+      flex: 0 0 auto;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+    }
+    .type-chip.stay { background: #dcf8ea; color: #327250; }
+    .type-chip.food { background: #fff0df; color: #9b5b2f; }
+    .type-chip.play { background: #e0f2ff; color: #356f91; }
+    .tiny-actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 9px; }
+    .tiny-actions button { min-height: 30px; padding: 0 10px; font-size: 12px; }
+    .timeline-note {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 14px;
+      background: #fff8df;
+      color: #7d5f37;
+      font-size: 12px;
+      line-height: 1.45;
+      font-weight: 800;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      background: #3c342d;
+      color: #fff;
+      border-radius: 999px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      z-index: 50;
+      display: none;
+      font-size: 13px;
+    }
+    .toast.show { display: block; }
+
+    @media (max-width: 980px) {
+      .playground { grid-template-columns: 1fr; }
+      .map { height: 64vh; min-height: 500px; }
+      .dex { max-height: none; }
+    }
+    @media (max-width: 640px) {
+      .screen { padding: 10px; }
+      .start-card { padding: 18px; border-radius: 24px; }
+      .city-grid { grid-template-columns: 1fr; }
+      .topbar { grid-template-columns: 1fr; }
+      .actions { justify-content: flex-start; }
+      .map-head { align-items: flex-start; flex-direction: column; }
+      .map { height: 66vh; min-height: 470px; }
+      .place-label { grid-template-columns: 28px minmax(76px, max-content); max-width: 176px; padding-right: 8px; }
+      .bubble-icon { width: 28px; height: 28px; font-size: 12px; }
+      .place-label strong { max-width: 122px; font-size: 11px; }
+      .place-label span { font-size: 9px; }
+      .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <section id="start" class="splash screen active">
+      <div class="start-card">
+        <div class="title-row">
+          <span class="kicker">🀄 麻将鬼旅行作战盘</span>
+          <h1>今天谁来胡一把<br />旅行路线？</h1>
+          <p class="subtitle">选择一个城市关卡，点开萌萌小标签看吃的、玩的、住处和特点。新增点位后可以复制分享链接，发到群里让朋友直接打开。</p>
+          <div class="tile-line" aria-hidden="true">
+            <span class="tile">东</span><span class="tile">南</span><span class="tile">西</span><span class="tile">北</span><span class="tile">吃</span><span class="tile">玩</span>
+          </div>
+        </div>
+        <div class="city-grid">
+          <button class="city-card quanzhou" data-city="quanzhou">
+            <span class="big">🍜</span>
+            <h2>泉州 · 两天吃逛</h2>
+            <p>从宝德西湖国际酒店公寓出发，主打西街、涂门街、水门巷、清源山。</p>
+          </button>
+          <button class="city-card xiamen" data-city="xiamen">
+            <span class="big">🌊</span>
+            <h2>厦门 · 三天海边局</h2>
+            <p>住在思明区山海墅-262号楼206，串鼓浪屿、沙坡尾、植物园、环岛路、八市。</p>
+          </button>
+          <button class="city-card friend" data-city="xiamenFriend">
+            <span class="big">🧃</span>
+            <h2>厦门 · 朋友两日半</h2>
+            <p>融入你朋友做的生活感攻略：退化公园、花鸟市场、沙坡尾、日出、八市中山路。</p>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="game" class="game screen">
+      <div class="topbar">
+        <div>
+          <h2 id="cityTitle">旅行地图</h2>
+          <p id="citySubtitle">点击小标签看详情，点地图空白处可以新增点位。</p>
+        </div>
+        <div class="actions">
+          <button class="ghost" id="backBtn">返回选关</button>
+          <button class="mint" id="copyBtn">复制分享链接</button>
+          <button class="primary" id="resetBtn">重置本关</button>
+        </div>
+      </div>
+
+      <div class="playground">
+        <section class="map-card">
+          <div class="map-head">
+            <div class="filters" id="filters">
+              <button data-filter="all" class="active">全部</button>
+              <button data-filter="stay">🏠 住处</button>
+              <button data-filter="food">🍡 吃的</button>
+              <button data-filter="play">🎡 玩的</button>
+              <button data-filter="must">⭐ 必打卡</button>
+              <button data-filter="day1">1️⃣ Day 1</button>
+              <button data-filter="day2">2️⃣ Day 2</button>
+              <button data-filter="day3">3️⃣ Day 3</button>
+            </div>
+            <div class="hint">距离是片区估算，真正出门还是听导航的。</div>
+          </div>
+          <div class="map" id="map">
+            <svg id="mapSvg" viewBox="0 0 1000 720" role="img"></svg>
+            <div class="detail-pop" id="detail"></div>
+          </div>
+        </section>
+
+        <aside class="dex">
+          <section class="dex-section">
+            <div class="dex-title">
+              <h3>新增小标签</h3>
+              <span class="hint" id="tapHint">先点地图选位置</span>
+            </div>
+            <div class="form">
+              <label>名字<input id="nameInput" placeholder="例如：朋友推荐的小店" /></label>
+              <div class="form-row">
+                <label>类型<select id="typeInput"><option value="food">吃的</option><option value="play">玩的</option><option value="stay">住处</option></select></label>
+                <label>片区<input id="areaInput" placeholder="例如：沙坡尾" /></label>
+              </div>
+              <label>特点标签<input id="tagsInput" placeholder="逗号隔开：必吃,拍照,夜景" /></label>
+              <label>备注<textarea id="noteInput" placeholder="营业、排队、想点什么都可以写"></textarea></label>
+              <button class="hot" id="addBtn">放进地图</button>
+            </div>
+          </section>
+          <section class="dex-section">
+            <div class="dex-title">
+              <h3>点位图鉴</h3>
+              <span class="hint" id="countText">0 个</span>
+            </div>
+          </section>
+          <section class="list" id="list"></section>
+        </aside>
+      </div>
+    </section>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const TYPE = {
+      stay: { label: "住处", icon: "🏠" },
+      food: { label: "吃的", icon: "🍡" },
+      play: { label: "玩的", icon: "🎡" }
+    };
+
+    const FEATURES = {
+      "必吃": "must", "必打卡": "must", "拍照": "photo", "出片": "photo",
+      "夜景": "night", "休息": "easy", "轻松": "easy", "可爱": "cute",
+      "甜品": "cute", "正餐": "must", "海边": "photo", "咖啡": "easy"
+    };
+
+    const cityData = {
+      quanzhou: {
+        title: "泉州 · 两天吃逛关",
+        subtitle: "住：宝德西湖国际酒店公寓。打法：Day 1 古城吃逛，Day 2 清源山/西湖补漏。",
+        hotelId: "qz-hotel",
+        bounds: { latTop: 24.948, latBottom: 24.898, lngLeft: 118.565, lngRight: 118.610 },
+        map: "quanzhou",
+        places: [
+          p("qz-hotel","stay","宝德西湖国际酒店公寓","西湖/清源山","住处，去西街和清源山都适合打车起步。",24.925,118.575,["住处","轻松"]),
+          p("qz-qys","play","清源山 / 老君岩","清源山","第二天上午轻量线，不建议完整爬山压缩吃饭时间。",24.945,118.585,["必打卡","轻松"]),
+          p("qz-xh","play","西湖公园","酒店周边","离酒店近，回程散步或休整。",24.925,118.573,["休息"]),
+          p("qz-museum","play","闽台缘 / 泉州博物馆","西湖周边","怕热或下雨时很好用。",24.923,118.579,["休息","轻松"]),
+          p("qz-ky","play","开元寺","西街","古城经典第一站，早上去更舒服。",24.913,118.585,["必打卡","拍照"]),
+          p("qz-xs","play","西街 / 钟楼","古城核心","小吃密度最高，适合 Day 1 上午到中午。",24.913,118.589,["必打卡","拍照"]),
+          p("qz-qj","play","清净寺","涂门街","和关岳庙、府文庙连着走。",24.908,118.598,["拍照"]),
+          p("qz-gy","play","关岳庙","涂门街","香火很旺，适合傍晚前后。",24.907,118.600,["必打卡"]),
+          p("qz-th","play","天后宫 / 德济门","水门巷","Day 1 晚饭线尾站，吃完可打车回酒店。",24.899,118.598,["夜景"]),
+          p("qz-smgz","food","水门国仔面线糊","水门巷","A 必吃，适合早餐或晚饭线。",24.900,118.598,["必吃","正餐"]),
+          p("qz-hap","food","侯阿婆烧肉粽","西街","A 必吃，偏正餐，别和松茸包连着硬吃。",24.913,118.589,["必吃","正餐"]),
+          p("qz-la","food","卢阿姨土笋冻","水门巷","下午出摊，放傍晚最稳。",24.901,118.599,["必吃"]),
+          p("qz-mm","food","美美阿姨醋肉","水门巷","和面线糊、土笋冻同片区完成。",24.901,118.596,["必吃"]),
+          p("qz-aq","food","阿秋牛排店","古城","更像正餐，适合 Day 2 晚餐。",24.906,118.596,["必吃","正餐"]),
+          p("qz-hst","food","古早味花生汤","西街","顺路甜口，适合上午第一轮。",24.914,118.588,["甜品"]),
+          p("qz-yubing","food","庄阿姨芋头饼","西街","排队短就吃。",24.914,118.587,["甜品"]),
+          p("qz-dl","food","东来菜头酸","水门巷","咸口补位，路过再买。",24.900,118.597,["轻松"]),
+          p("qz-dgc","food","清清冬瓜茶","古城","适合休息时当饮料。",24.912,118.592,["休息"]),
+          p("qz-srb","food","大鱼泉州松茸包","西街","占胃，建议分着吃。",24.913,118.590,["正餐"]),
+          p("qz-44","food","童年忆四四果汤","古城","甜品补位，每天甜品最多一两家。",24.910,118.592,["甜品"]),
+          p("qz-hsj","food","皇叔家四果汤","古城","午后休息点。",24.911,118.591,["甜品","休息"]),
+          p("qz-ah","food","阿憨芋圆店","古城","和四果汤二选一就好。",24.910,118.594,["甜品"]),
+          p("qz-yx","food","一心冰品","古城","适合晚上收尾。",24.909,118.593,["甜品"]),
+          p("qz-ly","food","绿印植物手作咖啡馆","古城","下午坐下休息。",24.912,118.590,["咖啡","休息"]),
+          p("qz-dtb","food","大台北","古城","看队伍，不专门绕路。",24.910,118.591,["轻松"]),
+          p("qz-clb","food","台湾车轮饼","古城","路过再买。",24.911,118.590,["甜品"]),
+          p("qz-jp","food","艋舺鸡排","古城","比较占胃，别排在正餐前。",24.909,118.594,["正餐"]),
+          p("qz-akb","food","阿坤伯","古城","机动项。",24.910,118.590,["轻松"])
+        ]
+      },
+      xiamen: {
+        title: "厦门 · 三天海边局",
+        subtitle: "住：思明区山海墅-262号楼206。打法：Day 1 沙坡尾/厦大，Day 2 鼓浪屿，Day 3 环岛路/八市补漏。",
+        hotelId: "xm-hotel",
+        bounds: { latTop: 24.500, latBottom: 24.415, lngLeft: 118.045, lngRight: 118.160 },
+        map: "xiamen",
+        places: [
+          p("xm-hotel","stay","山海墅-262号楼206","思明区","这次厦门住处。三天路线以思明区和鼓浪屿为主。",24.452,118.105,["住处","轻松"]),
+          p("xm-gly","play","鼓浪屿","鼓浪屿","建议 Day 2 单独半天到一天，船票和上岛时间提前确认。",24.447,118.067,["必打卡","拍照"]),
+          p("xm-syw","play","沙坡尾 / 艺术西区","沙坡尾","Day 1 下午傍晚很合适，咖啡、小店、海边感都集中。",24.438,118.092,["拍照","咖啡"]),
+          p("xm-xmd","play","厦门大学周边","厦大/南普陀","可和南普陀、沙坡尾串起来，校内开放规则当天确认。",24.436,118.098,["拍照"]),
+          p("xm-npt","play","南普陀寺","厦大旁","和厦大、植物园同片区。",24.445,118.099,["必打卡","轻松"]),
+          p("xm-zw","play","厦门园林植物园","万石山","适合上午，雨林/多肉区很出片。",24.449,118.106,["拍照","必打卡"]),
+          p("xm-zsl","play","钟鼓索道","植物园旁","看天气和排队，适合想要高处视角。",24.447,118.105,["拍照"]),
+          p("xm-hdl","play","环岛路 / 黄厝沙滩","环岛路","Day 3 海边散步，晴天很舒服。",24.439,118.150,["海边","拍照"]),
+          p("xm-zslr","play","中山路步行街","中山路","晚上热闹，适合买伴手礼和吃小吃。",24.455,118.080,["夜景","必打卡"]),
+          p("xm-bs","play","八市","老城区","海鲜、老厦门市井感，适合上午到中午。",24.459,118.074,["必打卡","吃逛"]),
+          p("xm-sm","play","SM 城市广场","岛内北侧","雨天或想逛商场的备用项，离思明核心稍远。",24.500,118.126,["休息"]),
+          p("xm-tsl","food","八市阿杰五香","八市","厦门小吃常见代表，适合八市线顺路吃。",24.459,118.074,["必吃"]),
+          p("xm-shacha","food","沙茶面","中山路/八市","厦门正餐型小吃，建议安排午餐。",24.456,118.078,["必吃","正餐"]),
+          p("xm-tusundong","food","土笋冻","中山路/八市","闽南特色，敢吃就很有记忆点。",24.456,118.077,["必吃"]),
+          p("xm-mianxian","food","面线糊","八市","早餐或午前补能。",24.460,118.075,["正餐"]),
+          p("xm-hailijian","food","海蛎煎","中山路/八市","夜市感强，适合分着吃。",24.455,118.080,["必吃"]),
+          p("xm-huangzehe","food","黄则和花生汤","中山路","甜口老字号，逛中山路时顺路。",24.454,118.081,["甜品"]),
+          p("xm-yepy","food","叶氏麻糍","鼓浪屿","上岛甜品补位，排队长就跳过。",24.447,118.067,["甜品","必吃"]),
+          p("xm-coffee","food","沙坡尾咖啡/甜品","沙坡尾","作为休息点，不要为了单店绕路。",24.438,118.092,["咖啡","休息"]),
+          p("xm-seafood","food","八市海鲜加工","八市","适合多人一起吃，注意明码标价。",24.459,118.074,["正餐"])
+        ]
+      },
+      xiamenFriend: {
+        title: "厦门 · 朋友两日半攻略",
+        subtitle: "住：思明区山海墅-262号楼206。朋友版路线：Day 1 生活感街区，Day 2 黄厝日出 + 环岛路，Day 3 八市中山路返程。",
+        hotelId: "xf-hotel",
+        bounds: { latTop: 24.500, latBottom: 24.415, lngLeft: 118.045, lngRight: 118.160 },
+        map: "xiamen",
+        places: [
+          p("xf-hotel","stay","山海墅-262号楼206","思明区","集合基地。朋友攻略里 Day 1 09:30 出发，Day 2 05:20 去黄厝海滩，Day 3 08:30 去八市。",24.452,118.105,["住处","Day 1","Day 2","Day 3"]),
+          p("xf-dvln","play","DVLN PaRK 退化公园","厦门生活感线","Day 1 09:30 山海墅 → DVLN PaRK，约 11.3 km，打车约 30 min。",24.472,118.082,["Day 1","拍照","可爱"]),
+          p("xf-flower","play","花鸟市场","生活感街区","Day 1 11:00 DVLN PaRK → 花鸟市场，步行约 12 min；11:20 到达。",24.468,118.083,["Day 1","生活感","拍照"]),
+          p("xf-lunch","food","午餐附近解决","花鸟市场附近","Day 1 午餐：附近解决。建议关键词：沙茶面、面线糊、花生汤、烧肉粽。",24.468,118.084,["Day 1","正餐","必吃"]),
+          p("xf-xingfu","play","幸福路","生活感街区","Day 1 14:00 花鸟市场 → 幸福路，步行约 12 min。",24.463,118.082,["Day 1","拍照"]),
+          p("xf-shapowei","play","沙坡尾","沙坡尾","Day 1 16:00 幸福路 → 沙坡尾，约 4.9 km，打车约 16 min；16:20-18:00 逛沙坡尾。",24.438,118.092,["Day 1","拍照","必打卡"]),
+          p("xf-houbinyou","food","厚彬友","沙坡尾","Day 1 晚餐备选：厚彬友。和陶陶炒菜店二选一或看排队。",24.438,118.092,["Day 1","正餐"]),
+          p("xf-taotao","food","陶陶炒菜店","沙坡尾","Day 1 晚餐备选：陶陶炒菜店。适合多人一起吃。",24.438,118.091,["Day 1","正餐"]),
+          p("xf-yishu","food","一树一叶","沙坡尾","Day 1 饮料推荐：一树一叶。作为沙坡尾休息点。",24.438,118.093,["Day 1","饮料","休息"]),
+          p("xf-bay","play","海湾公园日落","海湾公园","Day 1 18:00 沙坡尾 → 海湾公园看日落，约 6 km，车程约 19 min；18:30-19:30 日落。",24.474,118.073,["Day 1","日落","拍照"]),
+          p("xf-huangcuo","play","黄厝海滩日出","黄厝","Day 2 05:20 山海墅 → 黄厝海滩，约 2.1 km，打车约 5 min；05:30-07:00 看日出。",24.441,118.142,["Day 2","日出","海边","必打卡"]),
+          p("xf-sleep","stay","回酒店补觉","山海墅","Day 2 08:30-13:00 回酒店早餐、补觉、午餐。这个点保留，提醒大家别把自己玩碎。",24.452,118.105,["Day 2","休息"]),
+          p("xf-yefeng","play","椰风寨 / 环岛路散步","环岛路","Day 2 13:30 出发环岛路，可考虑租自行车；13:30-15:00 椰风寨/环岛路散步，约 3.2 km，打车约 7 min。",24.435,118.158,["Day 2","海边","轻松"]),
+          p("xf-zengcuoan","play","曾厝垵","环岛路","Day 2 15:00-17:00 曾厝垵；椰风寨 → 曾厝垵约 6.6 km，打车约 11 min。",24.433,118.128,["Day 2","吃逛"]),
+          p("xf-tianquan","play","天泉步道广场·落日长廊","环岛路","Day 2 17:00 曾厝垵 → 天泉步道广场落日长廊，约 2.4 km，打车约 9 min；17:30-18:30 看日落。",24.437,118.116,["Day 2","日落","拍照"]),
+          p("xf-minnan","food","附近找闽南菜","天泉步道附近","Day 2 晚餐：可在附近找闽南菜吃。作为机动晚餐点。",24.438,118.116,["Day 2","正餐"]),
+          p("xf-bashi","play","八市","老城区","Day 3 08:30 山海墅 → 八市，约 14.6 km，打车约 26 min；09:00-10:30 早餐 + 伴手礼。",24.459,118.074,["Day 3","必打卡","吃逛"]),
+          p("xf-bashi-food","food","八市早餐 + 伴手礼","八市","Day 3 09:00-10:30。适合吃早餐、买伴手礼，看到想吃的就加进地图。",24.459,118.075,["Day 3","必吃","伴手礼"]),
+          p("xf-zhongshan","play","中山路","中山路","Day 3 10:30 八市 → 中山路，约 1 km，步行约 12 min；10:45-12:00 骑楼建筑、老字号、南洋风格街景。",24.455,118.080,["Day 3","拍照","返程前"])
+        ]
+      }
+    };
+
+    let cityKey = "quanzhou";
+    let filter = "all";
+    let selectedId = null;
+    let pendingXY = { x: 50, y: 50 };
+    let custom = loadCustomFromStorage();
+    let removed = loadRemovedFromStorage();
+
+    const start = document.getElementById("start");
+    const game = document.getElementById("game");
+    const map = document.getElementById("map");
+    const svg = document.getElementById("mapSvg");
+    const detail = document.getElementById("detail");
+    const list = document.getElementById("list");
+    const toast = document.getElementById("toast");
+
+    function p(id, type, name, area, note, lat, lng, tags) {
+      return { id, type, name, area, note, lat, lng, tags };
+    }
+
+    function loadCustomFromStorage() {
+      try { return JSON.parse(localStorage.getItem("majianggui-trip-custom") || "{}"); }
+      catch { return {}; }
+    }
+
+    function loadRemovedFromStorage() {
+      try { return JSON.parse(localStorage.getItem("majianggui-trip-removed") || "{}"); }
+      catch { return {}; }
+    }
+
+    function saveCustom() {
+      localStorage.setItem("majianggui-trip-custom", JSON.stringify(custom));
+    }
+
+    function saveRemoved() {
+      localStorage.setItem("majianggui-trip-removed", JSON.stringify(removed));
+    }
+
+    function allPlaces() {
+      const hidden = new Set(removed[cityKey] || []);
+      return [...cityData[cityKey].places, ...(custom[cityKey] || [])].filter(item => item.id === cityData[cityKey].hotelId || !hidden.has(item.id));
+    }
+
+    function hotel() {
+      return allPlaces().find(item => item.id === cityData[cityKey].hotelId);
+    }
+
+    function xy(place) {
+      const b = cityData[cityKey].bounds;
+      return {
+        x: ((place.lng - b.lngLeft) / (b.lngRight - b.lngLeft)) * 100,
+        y: ((b.latTop - place.lat) / (b.latTop - b.latBottom)) * 100
+      };
+    }
+
+    function coordsFromXY(x, y) {
+      const b = cityData[cityKey].bounds;
+      return {
+        lng: b.lngLeft + (x / 100) * (b.lngRight - b.lngLeft),
+        lat: b.latTop - (y / 100) * (b.latTop - b.latBottom)
+      };
+    }
+
+    function km(a, b) {
+      const R = 6371;
+      const dLat = (b.lat - a.lat) * Math.PI / 180;
+      const dLng = (b.lng - a.lng) * Math.PI / 180;
+      const lat1 = a.lat * Math.PI / 180;
+      const lat2 = b.lat * Math.PI / 180;
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+
+    function showCity(key) {
+      cityKey = key;
+      filter = "all";
+      selectedId = cityData[key].hotelId;
+      start.classList.remove("active");
+      game.classList.add("active");
+      document.getElementById("cityTitle").textContent = cityData[key].title;
+      document.getElementById("citySubtitle").textContent = cityData[key].subtitle;
+      setActiveFilter();
+      render();
+      selectPlace(selectedId);
+      location.hash = key;
+    }
+
+    function drawBaseMap() {
+      const isQz = cityData[cityKey].map === "quanzhou";
+      svg.innerHTML = isQz ? `
+        <rect width="1000" height="720" fill="#dff6ff"/>
+        <path d="M0 0h1000v720H0z" fill="#fff6df"/>
+        <path d="M24 122C122 70 260 88 330 158c66 66 24 164-82 184C126 364 20 280 24 122z" fill="#bfe8e7"/>
+        <path d="M28 26c90-44 230-18 256 58 20 58-30 108-128 104C58 184-10 92 28 26z" fill="#c9efcf"/>
+        <path d="M245 290C382 218 560 226 720 325c74 46 135 104 210 203" fill="none" stroke="#f3c36c" stroke-width="28" stroke-linecap="round"/>
+        <path d="M290 384c164-54 340-28 560 174" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+        <path d="M452 176c-20 130-4 310 96 456" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+        <text x="86" y="198" font-size="30" font-weight="900" fill="#4d8c8b">西湖</text>
+        <text x="82" y="96" font-size="30" font-weight="900" fill="#5d9d66">清源山</text>
+        <text x="348" y="312" font-size="34" font-weight="900" fill="#a36c2c">西街 / 开元寺</text>
+        <text x="634" y="438" font-size="30" font-weight="900" fill="#4981a2">涂门街</text>
+        <text x="760" y="574" font-size="30" font-weight="900" fill="#bd6c3d">水门巷</text>
+      ` : `
+        <rect width="1000" height="720" fill="#c8efff"/>
+        <path d="M470 0c194 58 336 210 350 382 13 164-96 278-255 303-184 30-340-72-395-220C96 266 208 48 470 0z" fill="#fff6df"/>
+        <path d="M54 368c62-70 170-82 232-28 54 47 42 134-28 177-72 44-178 28-222-36-28-40-25-80 18-113z" fill="#ffe0ef"/>
+        <path d="M420 236c92 42 166 106 222 190 56 84 92 150 176 216" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+        <path d="M530 120c-36 116-28 230 42 348" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+        <path d="M650 540c58-20 126-28 218-20" fill="none" stroke="#f3c36c" stroke-width="24" stroke-linecap="round"/>
+        <text x="92" y="440" font-size="32" font-weight="900" fill="#a95b82">鼓浪屿</text>
+        <text x="390" y="312" font-size="30" font-weight="900" fill="#5982a8">沙坡尾 / 厦大</text>
+        <text x="530" y="202" font-size="30" font-weight="900" fill="#5d9d66">植物园</text>
+        <text x="700" y="596" font-size="30" font-weight="900" fill="#4f93b8">环岛路</text>
+        <text x="312" y="176" font-size="28" font-weight="900" fill="#bd6c3d">中山路 / 八市</text>
+      `;
+    }
+
+    function render() {
+      drawBaseMap();
+      map.querySelectorAll(".place-label").forEach(el => el.remove());
+      const items = filteredPlaces();
+      for (const item of items) {
+        const pos = xy(item);
+        const label = document.createElement("button");
+        label.className = `place-label type-${item.type}${item.id === selectedId ? " selected" : ""}`;
+        label.style.left = clamp(pos.x, 4, 96) + "%";
+        label.style.top = clamp(pos.y, 8, 92) + "%";
+        label.dataset.id = item.id;
+        label.innerHTML = `<span class="bubble-icon">${TYPE[item.type].icon}</span><span><strong>${esc(item.name)}</strong><span>${esc(item.area)}</span></span>`;
+        label.addEventListener("click", event => {
+          event.stopPropagation();
+          selectPlace(item.id);
+        });
+        map.appendChild(label);
+      }
+      renderList(items);
+    }
+
+    function filteredPlaces() {
+      return allPlaces().filter(item => {
+        if (filter === "all") return true;
+        if (filter === "must") return item.tags.some(t => t.includes("必"));
+        if (filter === "day1") return item.tags.includes("Day 1") || item.type === "stay";
+        if (filter === "day2") return item.tags.includes("Day 2") || item.type === "stay";
+        if (filter === "day3") return item.tags.includes("Day 3") || item.type === "stay";
+        return item.type === filter;
+      });
+    }
+
+    function renderList(items) {
+      const h = hotel();
+      const sorted = [...items].sort((a, b) => {
+        if (a.id === cityData[cityKey].hotelId) return -1;
+        if (b.id === cityData[cityKey].hotelId) return 1;
+        return km(h, a) - km(h, b);
+      });
+      document.getElementById("countText").textContent = `${sorted.length} 个`;
+      list.innerHTML = sorted.map(item => {
+        const dist = item.id === h.id ? "基地" : `距住处约 ${km(h, item).toFixed(1)} km`;
+        return `
+          <article class="card ${item.id === selectedId ? "selected" : ""}" data-id="${item.id}">
+            <div class="card-head">
+              <h4>${TYPE[item.type].icon} ${esc(item.name)}</h4>
+              <span class="type-chip ${item.type}">${TYPE[item.type].label}</span>
+            </div>
+            <p>${esc(item.area)} · ${dist}</p>
+            <div class="tag-strip">${tagsHtml(item.tags)}</div>
+            <p>${esc(item.note)}</p>
+            <div class="tiny-actions">
+              <button data-act="select" data-id="${item.id}">查看</button>
+              <button data-act="nav" data-name="${escAttr(item.name)}">导航搜</button>
+              ${item.id === cityData[cityKey].hotelId ? "" : `<button data-act="del" data-id="${item.id}">移除</button>`}
+            </div>
+          </article>`;
+      }).join("");
+      list.querySelectorAll(".card").forEach(card => card.addEventListener("click", e => {
+        if (e.target.closest("button")) return;
+        selectPlace(card.dataset.id);
+      }));
+      list.querySelectorAll("button").forEach(btn => btn.addEventListener("click", e => {
+        e.stopPropagation();
+        if (btn.dataset.act === "select") selectPlace(btn.dataset.id);
+        if (btn.dataset.act === "nav") window.open(`https://uri.amap.com/search?keyword=${encodeURIComponent(btn.dataset.name + " " + (cityKey.startsWith("xiamen") ? "厦门" : "泉州"))}`, "_blank", "noopener");
+        if (btn.dataset.act === "del") removePlace(btn.dataset.id);
+      }));
+    }
+
+    function selectPlace(id) {
+      selectedId = id;
+      const item = allPlaces().find(p => p.id === id);
+      if (!item) return;
+      const h = hotel();
+      const dist = item.id === h.id ? "这里就是集合基地" : `离住处约 ${km(h, item).toFixed(1)} km`;
+      detail.innerHTML = `
+        <h3>${TYPE[item.type].icon} ${esc(item.name)}</h3>
+        <div class="detail-meta">
+          <span class="pill">${TYPE[item.type].label}</span>
+          <span class="pill">${esc(item.area)}</span>
+          <span class="pill">${dist}</span>
+        </div>
+        <div class="tag-strip">${tagsHtml(item.tags)}</div>
+        <p>${esc(item.note)}</p>`;
+      detail.classList.add("show");
+      render();
+    }
+
+    function tagsHtml(tags) {
+      return tags.map(tag => `<span class="feature ${featureClass(tag)}">${esc(tag)}</span>`).join("");
+    }
+
+    function featureClass(tag) {
+      const key = Object.keys(FEATURES).find(k => tag.includes(k));
+      return key ? FEATURES[key] : "";
+    }
+
+    function addPlace() {
+      const name = document.getElementById("nameInput").value.trim();
+      if (!name) return toastMsg("先给小标签起个名字");
+      const type = document.getElementById("typeInput").value;
+      const area = document.getElementById("areaInput").value.trim() || "自定义";
+      const note = document.getElementById("noteInput").value.trim() || "麻将鬼新增点位。";
+      const tags = document.getElementById("tagsInput").value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+      if (!tags.length) tags.push(type === "food" ? "想吃" : "想去");
+      const coords = coordsFromXY(pendingXY.x, pendingXY.y);
+      const item = { id: `custom-${Date.now()}`, type, name, area, note, tags, lat: coords.lat, lng: coords.lng, custom: true };
+      custom[cityKey] = [...(custom[cityKey] || []), item];
+      saveCustom();
+      document.getElementById("nameInput").value = "";
+      document.getElementById("noteInput").value = "";
+      document.getElementById("tagsInput").value = "";
+      selectedId = item.id;
+      render();
+      selectPlace(item.id);
+      toastMsg("已放进地图，可以复制分享链接啦");
+    }
+
+    function removePlace(id) {
+      const isCustom = (custom[cityKey] || []).some(item => item.id === id);
+      if (isCustom) {
+        custom[cityKey] = (custom[cityKey] || []).filter(item => item.id !== id);
+        saveCustom();
+      } else {
+        removed[cityKey] = Array.from(new Set([...(removed[cityKey] || []), id]));
+        saveRemoved();
+      }
+      selectedId = cityData[cityKey].hotelId;
+      render();
+      selectPlace(selectedId);
+      toastMsg("已从当前攻略移除，重置本关可恢复");
+    }
+
+    function copyShareLink() {
+      const payload = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ cityKey, custom, removed })))));
+      const url = `${location.origin}${location.pathname}#share=${payload}`;
+      navigator.clipboard?.writeText(url).then(() => toastMsg("分享链接已复制，丢群里就能玩"), () => {
+        prompt("复制这个链接发给朋友：", url);
+      });
+    }
+
+    function loadFromHash() {
+      const hash = location.hash.replace(/^#/, "");
+      if (hash.startsWith("share=")) {
+        try {
+          const raw = decodeURIComponent(hash.slice(6));
+          const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+          if (parsed.custom) {
+            custom = parsed.custom;
+            saveCustom();
+          }
+          if (parsed.removed) {
+            removed = parsed.removed;
+            saveRemoved();
+          }
+          showCity(parsed.cityKey || "quanzhou");
+          return true;
+        } catch {}
+      }
+      if (cityData[hash]) {
+        showCity(hash);
+        return true;
+      }
+      return false;
+    }
+
+    function setActiveFilter() {
+      document.querySelectorAll("#filters button").forEach(btn => btn.classList.toggle("active", btn.dataset.filter === filter));
+    }
+
+    function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+    function esc(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[c])); }
+    function escAttr(text) { return esc(text).replace(/"/g, "&quot;"); }
+
+    function toastMsg(text) {
+      toast.textContent = text;
+      toast.classList.add("show");
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove("show"), 2100);
+    }
+
+    document.querySelectorAll(".city-card").forEach(btn => btn.addEventListener("click", () => showCity(btn.dataset.city)));
+    document.getElementById("backBtn").addEventListener("click", () => {
+      game.classList.remove("active");
+      start.classList.add("active");
+      detail.classList.remove("show");
+      history.replaceState(null, "", location.pathname);
+    });
+    document.getElementById("copyBtn").addEventListener("click", copyShareLink);
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      custom[cityKey] = [];
+      removed[cityKey] = [];
+      saveCustom();
+      saveRemoved();
+      selectedId = cityData[cityKey].hotelId;
+      render();
+      selectPlace(selectedId);
+      toastMsg("本关自定义点位已清空");
+    });
+    document.getElementById("addBtn").addEventListener("click", addPlace);
+    document.querySelectorAll("#filters button").forEach(btn => btn.addEventListener("click", () => {
+      filter = btn.dataset.filter;
+      setActiveFilter();
+      render();
+    }));
+    map.addEventListener("click", event => {
+      if (event.target.closest(".place-label") || event.target.closest(".detail-pop")) return;
+      const rect = map.getBoundingClientRect();
+      pendingXY = {
+        x: clamp(((event.clientX - rect.left) / rect.width) * 100, 4, 96),
+        y: clamp(((event.clientY - rect.top) / rect.height) * 100, 8, 92)
+      };
+      document.getElementById("tapHint").textContent = `已选位置 ${pendingXY.x.toFixed(0)}%, ${pendingXY.y.toFixed(0)}%`;
+      document.getElementById("nameInput").focus();
+      toastMsg("位置选好啦，填名字就能放标签");
+    });
+
+    if (!loadFromHash()) {
+      // stay on start screen
+    }
+  </script>
+</body>
+</html>
